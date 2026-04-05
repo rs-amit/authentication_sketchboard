@@ -1,0 +1,105 @@
+import bcrypt from "bcryptjs"
+import { User } from "../models/user.model.js"
+import {
+  generateAccessToken,
+  generateRefreshToken
+} from "./token.service.js"
+
+export const signupUser = async ({ name, email, password }) => {
+
+  const existingUser = await User.findOne({ email })
+
+  if (existingUser) {
+    throw new Error("User already exists")
+  }
+
+  const user = await User.create({
+    name,
+    email,
+    password
+  })
+
+  const accessToken = generateAccessToken(user._id)
+  const refreshToken = generateRefreshToken(user._id)
+
+  const hashedRefreshToken = await bcrypt.hash(refreshToken, 10)
+
+  user.refreshToken = hashedRefreshToken
+  await user.save()
+
+  return {
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email
+    },
+    accessToken,
+    refreshToken
+  }
+
+}
+
+export const loginUser = async ({ email, password }) => {
+
+  const user = await User.findOne({ email }).select("+password")
+
+  if (!user) {
+    throw new Error("Invalid credentials")
+  }
+
+  const isPasswordValid = await user.comparePassword(password)
+
+  if (!isPasswordValid) {
+    throw new Error("Invalid credentials")
+  }
+
+  const accessToken = generateAccessToken(user._id)
+  const refreshToken = generateRefreshToken(user._id)
+
+  const hashedRefreshToken = await bcrypt.hash(refreshToken, 10)
+
+  user.refreshToken = hashedRefreshToken
+  await user.save()
+
+  return {
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email
+    },
+    accessToken,
+    refreshToken
+  }
+
+}
+
+export const refreshUserToken = async (token) => {
+
+  const decoded = jwt.verify(token, process.env.JWT_REFRESH_SECRET)
+
+  const user = await User.findById(decoded.userId).select("+refreshToken")
+
+  if (!user) {
+    throw new Error("User not found")
+  }
+
+  const isValid = await bcrypt.compare(token, user.refreshToken)
+
+  if (!isValid) {
+    throw new Error("Invalid refresh token")
+  }
+
+  const newAccessToken = generateAccessToken(user._id)
+  const newRefreshToken = generateRefreshToken(user._id)
+
+  const hashed = await bcrypt.hash(newRefreshToken, 10)
+
+  user.refreshToken = hashed
+  await user.save()
+
+  return {
+    accessToken: newAccessToken,
+    refreshToken: newRefreshToken
+  }
+
+}
