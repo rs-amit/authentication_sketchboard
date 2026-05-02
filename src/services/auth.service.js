@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs"
 import { User } from "../models/user.model.js"
+import mongoose from "mongoose"
 import {
   generateAccessToken,
   generateRefreshToken
@@ -100,6 +101,58 @@ export const refreshUserToken = async (token) => {
   return {
     accessToken: newAccessToken,
     refreshToken: newRefreshToken
+  }
+
+}
+
+
+export const validateUsersService = async ({ userIds }) => {
+
+
+  console.log("reached----------------->")
+
+  if (!Array.isArray(userIds) || userIds.length === 0) {
+    throw new Error("userIds must be a non-empty array")
+  }
+
+  /*
+  remove duplicates
+  */
+
+  const uniqueUserIds = [...new Set(userIds)]
+
+  /*
+  validate objectIds
+  */
+
+  const invalidIds = uniqueUserIds.filter(
+    id => !mongoose.Types.ObjectId.isValid(id)
+  )
+
+  if (invalidIds.length) {
+    throw new Error(`Invalid userIds: ${invalidIds.join(", ")}`)
+  }
+
+  /*
+  fetch users
+  */
+
+  const users = await User.find(
+    { _id: { $in: uniqueUserIds } },
+    "_id name email"
+  ).lean()//--->1)"_id name email" --> This tells MongoDB which fields to return. 2)lean() --> return plain javascript object
+
+  const foundIds = users.map(u => u._id.toString())
+
+  const missingUsers = uniqueUserIds.filter(
+    id => !foundIds.includes(id)
+  )
+
+  return {
+    totalRequested: uniqueUserIds.length,
+    totalFound: users.length,
+    users,
+    missingUsers
   }
 
 }

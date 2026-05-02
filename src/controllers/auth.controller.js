@@ -1,7 +1,8 @@
 import {
   signupUser,
   loginUser,
-  refreshUserToken
+  refreshUserToken,
+  validateUsersService
 } from "../services/auth.service.js"
 
 export const signup = async (req, res) => {
@@ -27,5 +28,17 @@ export const refreshToken = async (req, res) => {
   const result = await refreshUserToken(refreshToken)
 
   res.json(result)
+
+}
+
+
+export const validateUsers = async (req, res) => {
+
+  const result = await validateUsersService(req.body)
+
+  return res.status(200).json({
+    success: true,
+    ...result
+  })
 
 }
